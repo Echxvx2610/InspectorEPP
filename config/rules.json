@@ -1,39 +1,37 @@
 {
   "SOLDADURA": {
     "requeridos": [
-      "helmet",
-      "vest",
-      "glasses",
       "gloves",
+      "welding_mask",
       "boots"
     ],
-    "mensaje": "Se requiere careta de soldadura, chaleco y guantes.",
-    "mensaje_error": "Se requiere careta de soldadura, chaleco y guantes."
+    "mensaje": "Se requiere careta de soldadura,guantes de proteccion y botas",
+    "mensaje_error": "Se requiere careta de soldadura,guantes de proteccion y botas"
   },
   "LABORATORIO": {
     "requeridos": [
-      "mask",
+      "esd_smock",
       "glasses",
-      "gloves",
-      "boots"
+      "gloves"
     ],
-    "mensaje": "Se requiere mascarilla y lentes de seguridad.",
-    "mensaje_error": "Se requiere mascarilla y lentes de seguridad."
+    "mensaje": "Se requiere bata antiestática, lentes de seguridad y guantes",
+    "mensaje_error": "Se requiere bata antiestática, lentes de seguridad y guantes"
   },
   "ALMACEN": {
     "requeridos": [
       "helmet",
+      "vest",
       "boots"
     ],
-    "mensaje": "Se requiere casco de seguridad y chaleco reflectante.",
-    "mensaje_error": "Se requiere casco de seguridad y chaleco reflectante."
+    "mensaje": "Se requiere casco de seguridad,chale reflectante y botas",
+    "mensaje_error": "Se requiere casco de seguridad,chale reflectante y botas"
   },
   "SMT": {
     "requeridos": [
-      "vest",
-      "mask"
+      "esd_smock",
+      "glasses"
     ],
-    "mensaje": "Se requiere EPP para SMT.",
-    "mensaje_error": "Se requiere EPP para SMT."
+    "mensaje": "Se requiere el uso de bata antiestatica y lentes de seguridad",
+    "mensaje_error": "Se requiere el uso de bata antiestatica y lentes de seguridad"
   }
 }

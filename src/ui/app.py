@@ -156,8 +156,11 @@ class MainWindow(FluentWindow):
         self.view_zones._load_profiles()
 
     def closeEvent(self, event):
-        if hasattr(self, "video_worker") and self.video_worker.isRunning():
-            self.video_worker.stop()
+        if hasattr(self, "video_worker"):
+            if self.video_worker.isRunning():
+                self.video_worker.stop()
+            self.video_worker.alert_system.close()
+            self.video_worker.detector.close()
         event.accept()
 
 

@@ -22,11 +22,11 @@ from qfluentwidgets import (
 DEFAULT_CLASSES = {
     "helmet": "Casco de seguridad",
     "vest": "Chaleco reflectante",
-    "welding_mask": "Careta de soldadura",
+    "esd_smock": "Bata antiestática (ESD)",
     "glasses": "Lentes de seguridad",
     "gloves": "Guantes de protección",
-    "mask": "Cubrebocas",
-    "boots": "Botas con casquillo",
+    "welding_mask": "Careta de soldadura",
+    "boots": "Botas de seguridad",
 }
 
 

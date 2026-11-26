@@ -14,6 +14,7 @@ REGION_MAPPING = {
 
     # Zona media: torso y extremidades superiores
     "vest": (0.15, 0.75),
+    "esd_smock": (0.15, 0.85),
     "gloves": (0.35, 0.85),
 
     # Tercio inferior: pies y piernas

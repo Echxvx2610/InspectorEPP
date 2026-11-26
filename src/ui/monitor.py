@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, Slot, Signal, QRect
 from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
-    QSizePolicy, QGridLayout, QFileDialog, QStackedWidget,QInputDialog
+    QSizePolicy, QGridLayout, QFileDialog, QStackedWidget, QInputDialog
 )
 
 from qfluentwidgets import (
@@ -163,11 +163,12 @@ class MonitorView(ScrollArea):
 
         toolbar.addWidget(BodyLabel("Fuente"))
         self.cam_combo = ComboBox()
-        self.cam_combo.addItems(["Cámara 0", "Cámara 1", "Cámara 2",
-                                 "Archivo de video", "Cámara IP (URL)"])
-        self.cam_combo.setItemData(0, 0); self.cam_combo.setItemData(1, 1)
-        self.cam_combo.setItemData(2, 2); self.cam_combo.setItemData(3, "FILE")
-        self.cam_combo.setItemData(4, "URL")
+        self.cam_combo.addItem("Cámara 0", userData=0)
+        self.cam_combo.addItem("Cámara 1", userData=1)
+        self.cam_combo.addItem("Cámara 2", userData=2)
+        self.cam_combo.addItem("Archivo de video", userData="FILE")
+        self.cam_combo.addItem("Imagen estática", userData="IMAGE")
+        self.cam_combo.addItem("Cámara IP (URL)", userData="URL")
         self._last_url = "http://192.168.0.5:8080/video"
         self.cam_combo.setCurrentIndex(0)
         self.cam_combo.setMinimumWidth(170)
@@ -182,11 +183,17 @@ class MonitorView(ScrollArea):
         self.btn_pause.clicked.connect(self._toggle_pause)
         self._is_paused = False
 
+        # Botón para cargar imagen directamente desde la toolbar
+        self.btn_load_image = PushButton(FIF.PHOTO, "Cargar imagen")
+        self.btn_load_image.setMinimumWidth(130)
+        self.btn_load_image.clicked.connect(self._open_image_dialog)
+
         toolbar.addWidget(self.cam_combo)
         toolbar.addStretch()
         toolbar.addWidget(self.chip_fps)
         toolbar.addWidget(self.chip_signal)
         toolbar.addWidget(self.chip_relay)
+        toolbar.addWidget(self.btn_load_image)
         toolbar.addWidget(self.btn_pause)
         self.vBoxLayout.addLayout(toolbar)
 
@@ -231,13 +238,7 @@ class MonitorView(ScrollArea):
         self.person_combo.currentIndexChanged.connect(self._on_person_selected)
         p.addWidget(self.person_combo)
 
-        # Checklist EPP ( es necesario reentrenar con refuerzo en zonas de soldadura)
-        # self.ppe_items = {
-        #     "welding_mask": self._make_ppe_row("Careta"),
-        #     "vest": self._make_ppe_row("Chaleco"),
-        #     "gloves": self._make_ppe_row("Guantes"),
-        #     "helmet": self._make_ppe_row("Casco"),
-        # }
+        # Checklist EPP
         self.ppe_items = {
             "helmet": self._make_ppe_row("Casco"),
             "vest": self._make_ppe_row("Chaleco"),
@@ -322,6 +323,24 @@ class MonitorView(ScrollArea):
 
     # ── Slots ──
 
+    def _open_image_dialog(self):
+        """Abre el diálogo de selección de imagen directamente."""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Seleccionar imagen para evaluar", "",
+            "Imágenes (*.jpg *.jpeg *.png *.bmp *.tiff *.tif *.webp);;"
+            "Todos los archivos (*.*)"
+        )
+        if file_path:
+            # Sincronizar el combo sin re-disparar _on_camera_select
+            idx = self.cam_combo.findData("IMAGE")
+            if idx >= 0:
+                self.cam_combo.blockSignals(True)
+                self.cam_combo.setCurrentIndex(idx)
+                self.cam_combo.blockSignals(False)
+            self.chip_signal.set_status("Imagen estática", "warn")
+            self.chip_fps.set_status("-- fps", "idle")
+            self.camera_changed.emit(file_path, False)
+
     def _on_camera_select(self, index):
         data = self.cam_combo.itemData(index)
         if data == "FILE":
@@ -330,6 +349,20 @@ class MonitorView(ScrollArea):
                 "Archivos de video (*.mp4 *.avi *.mkv *.mov);;Todos los archivos (*.*)"
             )
             if file_path:
+                self.camera_changed.emit(file_path, False)
+            else:
+                self.cam_combo.blockSignals(True)
+                self.cam_combo.setCurrentIndex(0)
+                self.cam_combo.blockSignals(False)
+        elif data == "IMAGE":
+            file_path, _ = QFileDialog.getOpenFileName(
+                self, "Seleccionar imagen para evaluar", "",
+                "Imágenes (*.jpg *.jpeg *.png *.bmp *.tiff *.tif *.webp);;"
+                "Todos los archivos (*.*)"
+            )
+            if file_path:
+                self.chip_signal.set_status("Imagen estática", "warn")
+                self.chip_fps.set_status("-- fps", "idle")
                 self.camera_changed.emit(file_path, False)
             else:
                 self.cam_combo.blockSignals(True)
@@ -375,12 +408,15 @@ class MonitorView(ScrollArea):
     def update_frame(self, frame, metadata):
         self._current_metadata = metadata
         camera_available = metadata.get("camera_available", True)
+        status = metadata.get("status", "")
 
         if not camera_available or frame is None:
-            status_text = metadata.get("status", "Cámara no disponible")
+            status_text = status or "Cámara no disponible"
             self.video_view.set_no_camera(status_text)
             self.chip_fps.set_status("-- fps", "idle")
-            self.chip_signal.set_status("Sin señal", "bad")
+            # Mantener chip de imagen si aplica
+            if "imagen" not in self.chip_signal._last[0].lower():
+                self.chip_signal.set_status("Sin señal", "bad")
             self.chip_relay.set_status("Relé inactivo", "idle")
             self._set_icon(self.state_icon_lbl, "dot", 20)
             self.state_text_lbl.setText("Sin señal")
@@ -393,8 +429,13 @@ class MonitorView(ScrollArea):
         self.video_view.set_frame(frame)
 
         fps = metadata.get("fps", 0.0)
-        self.chip_fps.set_status(f"{fps:.0f} fps", "ok")
-        self.chip_signal.set_status("Transmisión activa", "ok")
+        # En modo imagen el fps es 0 y no tiene sentido mostrarlo igual que video
+        if status == "Imagen evaluada":
+            self.chip_fps.set_status("Imagen", "idle")
+            self.chip_signal.set_status("Imagen estática", "warn")
+        else:
+            self.chip_fps.set_status(f"{fps:.0f} fps", "ok")
+            self.chip_signal.set_status("Transmisión activa", "ok")
 
         global_safe = metadata.get("global_safe", True)
         relay_blocked = metadata.get("relay_blocked", False)
@@ -424,7 +465,8 @@ class MonitorView(ScrollArea):
             self.person_combo.clear()
             for p in persons:
                 self.person_combo.addItem(
-                    f"Persona #{p['id']}  ({p.get('zone', '')})", p["id"]
+                    f"Persona #{p['id']}  ({p.get('zone', '')})",
+                    userData=p["id"]
                 )
             idx = self.person_combo.findData(prev)
             if idx >= 0:

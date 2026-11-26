@@ -78,7 +78,8 @@ class PPEDetector:
         if self.person_model is not None:
             try:
                 res_p = self.person_model.track(
-                    frame, persist=True, classes=[0], conf=conf, verbose=False
+                    frame, persist=True, classes=[0], conf=conf,
+                    tracker="bytetrack.yaml", verbose=False
                 )[0]
             except Exception:
                 res_p = self.person_model(
@@ -119,6 +120,20 @@ class PPEDetector:
                     })
 
         return persons, ppe_items, (res_e if res_e is not None else res_p)
+
+    def close(self):
+        for model in (self.person_model, self.ppe_model):
+            if model is None:
+                continue
+            predictor = getattr(model, "predictor", None)
+            if predictor is not None:
+                for tracker in getattr(predictor, "trackers", []):
+                    tracker.reset()
+                predictor.trackers = []
+            model.predictor = None
+        self.person_model = None
+        self.ppe_model = None
+        self.model = None
 
     def detect(self, frame):
         """Compatibilidad con versiones anteriores."""

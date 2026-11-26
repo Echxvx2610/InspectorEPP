@@ -23,7 +23,7 @@ def run_gui():
     # Configuración de escalado para pantallas de alta densidad (HiDPI)
     app = QApplication(sys.argv)
     app.setApplicationName("Guardián EPP")
-    
+
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
@@ -52,10 +52,10 @@ def run_cli(args):
 
     polygon_zone = sv.PolygonZone(polygon=ZONE_POLYGON)
     zone_annotator = sv.PolygonZoneAnnotator(
-        zone=polygon_zone, 
-        color=sv.Color.ROSE, 
-        thickness=2, 
-        text_thickness=1, 
+        zone=polygon_zone,
+        color=sv.Color.BLUE,
+        thickness=2,
+        text_thickness=1,
         text_scale=0.5
     )
     box_annotator = sv.BoxAnnotator(thickness=2)
@@ -72,7 +72,7 @@ def run_cli(args):
             _, detected_classes_names, results = detector.detect(frame)
             detections = sv.Detections.from_ultralytics(results)
             is_inside_zone = polygon_zone.trigger(detections=detections)
-            
+
             classes_in_zone = []
             for i, in_zone in enumerate(is_inside_zone):
                 if in_zone:

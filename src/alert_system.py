@@ -12,6 +12,8 @@ class AlertSystem:
         self.is_speaking = False
         self.last_alert_time = 0
         self.cooldown = 4.0 # Segundos entre alertas repetidas
+        self._speech_thread = None
+        self._closed = False
 
     def _speak(self, message):
         if not self.engine:
@@ -33,7 +35,24 @@ class AlertSystem:
         current_time = time.time()
         
         # Evitar sobreposición y spam de voz
-        if not self.is_speaking and (current_time - self.last_alert_time > self.cooldown):
+        if (not self._closed and not self.is_speaking
+                and current_time - self.last_alert_time > self.cooldown):
             self.last_alert_time = current_time
             print(f"ALERTA: {message}")
-            threading.Thread(target=self._speak, args=(message,), daemon=True).start()
+            self._speech_thread = threading.Thread(
+                target=self._speak, args=(message,), daemon=True
+            )
+            self._speech_thread.start()
+
+    def close(self):
+        self._closed = True
+        if self.engine is not None:
+            try:
+                self.engine.stop()
+            except Exception:
+                pass
+        if (self._speech_thread is not None
+                and self._speech_thread.is_alive()
+                and self._speech_thread is not threading.current_thread()):
+            self._speech_thread.join(timeout=2.0)
+        self.engine = None
