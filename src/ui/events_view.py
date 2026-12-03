@@ -1,11 +1,13 @@
 """
 Historial de Eventos — PyQt-Fluent-Widgets.
 TableWidget (Fluent), SearchLineEdit, ComboBox, PrimaryPushButton, InfoBar.
+Integrado con base de datos SQLite local (src.db).
 """
 
 import csv
 import os
 import json
+from datetime import date
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush
 from PySide6.QtWidgets import (
@@ -16,10 +18,11 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     CardWidget, TableWidget, SearchLineEdit, ComboBox, PrimaryPushButton,
     PushButton, BodyLabel, CaptionLabel, FluentIcon as FIF, InfoBar,
-    InfoBarPosition, isDarkTheme
+    InfoBarPosition, Dialog, isDarkTheme
 )
 
 from src import paths
+from src.db import init_db, insert_evento, query_eventos, delete_eventos
 
 DEMO_DATA = False
 
@@ -32,15 +35,26 @@ STATE_COLOR = {
 HEADERS = ["Hora", "Cámara", "Zona", "Persona", "Infracción", "Regla", "Relé"]
 
 
+def _make_table_item(text: str, color_hex: str = None) -> QTableWidgetItem:
+    """Crea un QTableWidgetItem formateado, centrado y de solo lectura."""
+    item = QTableWidgetItem(str(text))
+    item.setTextAlignment(Qt.AlignCenter)
+    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+    if color_hex:
+        item.setForeground(QBrush(QColor(color_hex)))
+    return item
+
+
 class EventsView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("eventsView")
         self.records = []
+        init_db()
         self._init_ui()
         self._load_zones()
-        if DEMO_DATA:
-            self._load_sample_data()
+        self._load_dates()
+        self._load_initial_data()
         self._update_empty_state()
 
     def _init_ui(self):
@@ -54,13 +68,18 @@ class EventsView(QWidget):
 
         self.search_box = SearchLineEdit()
         self.search_box.setPlaceholderText("Filtrar...")
-        self.search_box.setFixedWidth(240)
+        self.search_box.setFixedWidth(200)
         self.search_box.textChanged.connect(self._apply_filter)
 
         self.zone_filter = ComboBox()
-        self.zone_filter.addItem("Todas", userData="ALL")
-        self.zone_filter.setMinimumWidth(160)
+        self.zone_filter.addItem("Todas las zonas", userData="ALL")
+        self.zone_filter.setMinimumWidth(150)
         self.zone_filter.currentIndexChanged.connect(self._apply_filter)
+
+        self.date_filter = ComboBox()
+        self.date_filter.addItem("Todas las fechas", userData="ALL")
+        self.date_filter.setMinimumWidth(150)
+        self.date_filter.currentIndexChanged.connect(self._apply_filter)
 
         btn_export = PrimaryPushButton(FIF.DOWNLOAD, "Exportar CSV")
         btn_export.clicked.connect(self._export_to_csv)
@@ -70,6 +89,7 @@ class EventsView(QWidget):
 
         toolbar.addWidget(self.search_box)
         toolbar.addWidget(self.zone_filter)
+        toolbar.addWidget(self.date_filter)
         toolbar.addStretch()
         toolbar.addWidget(btn_export)
         toolbar.addWidget(btn_clear)
@@ -82,7 +102,6 @@ class EventsView(QWidget):
         self.table.setCornerButtonEnabled(False)
         self.table.setColumnCount(7)
         self.table.setHorizontalHeaderLabels(HEADERS)
-        # Header grande estilo Win11, primera/última columnas auto-ajustadas
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.Stretch)
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
@@ -109,12 +128,12 @@ class EventsView(QWidget):
         self.view_stack.addWidget(self.empty_page)
         main.addWidget(self.view_stack, stretch=1)
 
-    # ── Zonas ──
+    # ── Zonas y Fechas ──
 
     def _load_zones(self):
         self.zone_filter.blockSignals(True)
         self.zone_filter.clear()
-        self.zone_filter.addItem("Todas", userData="ALL")
+        self.zone_filter.addItem("Todas las zonas", userData="ALL")
         if os.path.exists(paths.ZONES_PATH):
             try:
                 with open(paths.ZONES_PATH, "r", encoding="utf-8") as f:
@@ -130,23 +149,50 @@ class EventsView(QWidget):
                 pass
         self.zone_filter.blockSignals(False)
 
+    def _load_dates(self):
+        self.date_filter.blockSignals(True)
+        self.date_filter.clear()
+        self.date_filter.addItem("Todas las fechas", userData="ALL")
+        today_iso = date.today().isoformat()
+        self.date_filter.addItem("Hoy", userData=today_iso)
+
+        try:
+            rows = query_eventos(limit=1000)
+            seen_dates = set()
+            for r in rows:
+                d = r.get("fecha")
+                if d and d != today_iso:
+                    seen_dates.add(d)
+            for d in sorted(seen_dates, reverse=True):
+                self.date_filter.addItem(d, userData=d)
+        except Exception:
+            pass
+        self.date_filter.blockSignals(False)
+
     def refresh_zones(self):
         self._load_zones()
+        self._load_dates()
 
-    def _load_sample_data(self):
-        samples = [
-            ("14:30:12", "camara_0", "SOLDADURA", "#1", "Conforme", "R0", "Activo"),
-            ("14:32:05", "camara_0", "SOLDADURA", "#3", "Falta chaleco", "R2", "Bloqueado"),
-            ("14:33:40", "camara_0", "GENERAL", "#7", "Conforme", "R0", "Activo"),
-            ("14:35:18", "camara_0", "SOLDADURA", "#3", "Falta careta y chaleco", "R1, R2", "Bloqueado"),
-            ("14:36:50", "camara_0", "LABORATORIO", "#2", "Falta mascarilla", "R1", "Advertencia"),
-        ]
-        for s in samples:
-            self.add_event(*s)
+    def _load_initial_data(self):
+        """Carga los registros persistidos de SQLite a la tabla."""
+        try:
+            rows = query_eventos(limit=500)
+            for r in rows:
+                self._insert_table_row(
+                    r.get("hora", ""),
+                    r.get("camara", ""),
+                    r.get("zona", ""),
+                    r.get("persona", ""),
+                    r.get("infraccion", ""),
+                    r.get("regla", ""),
+                    r.get("rele", "")
+                )
+        except Exception:
+            pass
 
     # ── Registros ──
 
-    def add_event(self, ts, cam, zone, person, infraction, rule, relay):
+    def _insert_table_row(self, ts, cam, zone, person, infraction, rule, relay):
         record = {
             "timestamp": ts, "cam": cam, "zone": zone,
             "person": person, "infraction": infraction,
@@ -155,33 +201,67 @@ class EventsView(QWidget):
         self.records.append(record)
         row = self.table.rowCount()
         self.table.insertRow(row)
-        items = [
-            self.table._make_item(ts), self.table._make_item(cam),
-            self.table._make_item(zone), self.table._make_item(person),
-            self.table._make_item(infraction), self.table._make_item(rule),
-            self.table._make_item(relay)
-        ]
+
         color = STATE_COLOR.get(relay)
-        if color:
-            brush = QBrush(QColor(color))
-            items[4].setForeground(brush)
-            items[6].setForeground(brush)
+        items = [
+            _make_table_item(ts),
+            _make_table_item(cam),
+            _make_table_item(zone),
+            _make_table_item(person),
+            _make_table_item(infraction, color if relay == "Bloqueado" else None),
+            _make_table_item(rule),
+            _make_table_item(relay, color)
+        ]
 
         for col, itm in enumerate(items):
             self.table.setItem(row, col, itm)
 
+    def add_event(self, ts, cam, zone, person, infraction, rule, relay):
+        # 1. Persistir en SQLite
+        try:
+            insert_evento(ts, cam, zone, person, infraction, rule, relay)
+        except Exception as ex:
+            print(f"Aviso SQLite: Error al insertar evento: {ex}")
+
+        # 2. Reflejar en tabla UI
+        self._insert_table_row(ts, cam, zone, person, infraction, rule, relay)
         self._update_empty_state()
 
     def _apply_filter(self):
         q = self.search_box.text().lower()
         zone_sel = self.zone_filter.currentData()
+        date_sel = self.date_filter.currentData()
+
+        if date_sel and date_sel != "ALL":
+            # Recargar desde BD con filtro de fecha
+            self.records.clear()
+            self.table.setRowCount(0)
+            try:
+                rows = query_eventos(fecha=date_sel, limit=500)
+                for r in rows:
+                    self._insert_table_row(
+                        r.get("hora", ""), r.get("camara", ""), r.get("zona", ""),
+                        r.get("persona", ""), r.get("infraccion", ""),
+                        r.get("regla", ""), r.get("rele", "")
+                    )
+            except Exception:
+                pass
+        elif hasattr(self, "_last_date_filter") and self._last_date_filter != "ALL":
+            # Si venía de un filtro de fecha y vuelve a ALL, recargar
+            self.records.clear()
+            self.table.setRowCount(0)
+            self._load_initial_data()
+
+        self._last_date_filter = date_sel
 
         for row in range(self.table.rowCount()):
-            zone_text = self.table.item(row, 2).text()
+            item_zone = self.table.item(row, 2)
+            zone_text = item_zone.text() if item_zone else ""
             ok_zone = zone_sel == "ALL" or zone_text == zone_sel
             row_text = " ".join(
                 self.table.item(row, c).text().lower()
                 for c in range(self.table.columnCount())
+                if self.table.item(row, c)
             )
             ok_query = q in row_text if q else True
             self.table.setRowHidden(row, not (ok_zone and ok_query))
@@ -222,6 +302,15 @@ class EventsView(QWidget):
                           parent=self, position=InfoBarPosition.TOP, duration=4000)
 
     def _clear_records(self):
-        self.records.clear()
-        self.table.setRowCount(0)
-        self._update_empty_state()
+        dlg = Dialog("Confirmar eliminación", "¿Deseas eliminar todos los registros de auditoría y base de datos?", self)
+        if dlg.exec():
+            try:
+                delete_eventos()
+            except Exception:
+                pass
+            self.records.clear()
+            self.table.setRowCount(0)
+            self._load_dates()
+            self._update_empty_state()
+            InfoBar.success("Historial", "Registros eliminados correctamente",
+                            parent=self, position=InfoBarPosition.TOP, duration=2500)

@@ -8,13 +8,14 @@ from PySide6.QtCore import Qt, Slot, Signal, QRect
 from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
-    QSizePolicy, QGridLayout, QFileDialog, QStackedWidget, QInputDialog
+    QSizePolicy, QGridLayout, QFileDialog, QStackedWidget, QInputDialog,
+    QScrollArea
 )
 
 from qfluentwidgets import (
     CardWidget, ComboBox, PushButton, PrimaryPushButton, BodyLabel,
     CaptionLabel, SubtitleLabel, StrongBodyLabel, ScrollArea,
-    ListWidget, InfoBadge, InfoBadgePosition, FluentIcon as FIF,
+    InfoBadge, InfoBadgePosition, FluentIcon as FIF,
     isDarkTheme, Theme
 )
 
@@ -137,6 +138,47 @@ class StatusBadge(QWidget):
         else:
             self.badge = InfoBadge.info(text)
         lay.addWidget(self.badge)
+
+
+class EventCard(QWidget):
+    """Tarjeta de un evento reciente: icono de estado, zona/persona,
+    infracción y hora."""
+
+    def __init__(self, ts, zone, person, infraction, is_blocked, parent=None):
+        super().__init__(parent)
+        self._key = (ts, zone, person, infraction, bool(is_blocked))
+
+        color = "#d13438" if is_blocked else "#107c10"
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(
+            f"background-color: #fafafa;"
+            f"border-left: 3px solid {color};"
+            f"border-radius: 4px;"
+            f"padding: 6px;"
+        )
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 8, 6)
+        lay.setSpacing(8)
+
+        icon_lbl = QLabel()
+        icon_lbl.setFixedSize(16, 16)
+        icon_lbl.setAlignment(Qt.AlignCenter)
+        if is_blocked:
+            icon_lbl.setPixmap(pixmap_x(color=color, size=16))
+        else:
+            icon_lbl.setPixmap(pixmap_check(color=color, size=16))
+        lay.addWidget(icon_lbl)
+
+        title = StrongBodyLabel(f"{zone} · Persona {person}")
+        lay.addWidget(title)
+        lay.addStretch()
+
+        infraction_lbl = CaptionLabel(str(infraction))
+        lay.addWidget(infraction_lbl)
+
+        ts_lbl = CaptionLabel(str(ts))
+        lay.addWidget(ts_lbl)
 
 
 class MonitorView(ScrollArea):
@@ -272,7 +314,7 @@ class MonitorView(ScrollArea):
         content.addWidget(panel, stretch=1)
         self.vBoxLayout.addLayout(content, stretch=1)
 
-        # ── Log de eventos recientes ──
+        # ── Log de eventos recientes con tarjetas ──
         log_header = QHBoxLayout()
         log_header.addWidget(BodyLabel("Eventos recientes"))
         log_header.addStretch()
@@ -282,9 +324,28 @@ class MonitorView(ScrollArea):
         log_header.addWidget(btn_clear)
         self.vBoxLayout.addLayout(log_header)
 
-        self.log_list = ListWidget()
-        self.log_list.setMinimumHeight(100)
-        self.vBoxLayout.addWidget(self.log_list)
+        self.log_card = CardWidget()
+        self.log_card.setMinimumHeight(120)
+        self.log_card.setMaximumHeight(180)
+        log_card_lay = QVBoxLayout(self.log_card)
+        log_card_lay.setContentsMargins(8, 8, 8, 8)
+
+        self.log_scroll = QScrollArea()
+        self.log_scroll.setWidgetResizable(True)
+        self.log_scroll.setFrameShape(QFrame.NoFrame)
+        self.log_scroll.setStyleSheet("QScrollArea { background: transparent; }")
+
+        self.log_container = QWidget()
+        self.log_container.setStyleSheet("background: transparent;")
+        self.log_layout = QVBoxLayout(self.log_container)
+        self.log_layout.setContentsMargins(0, 0, 0, 0)
+        self.log_layout.setSpacing(6)
+        self.log_layout.addStretch()
+        self.log_scroll.setWidget(self.log_container)
+
+        log_card_lay.addWidget(self.log_scroll)
+        self.vBoxLayout.addWidget(self.log_card)
+        self._event_cards = []
 
     def _make_ppe_row(self, label_text):
         w = QWidget()
@@ -303,7 +364,7 @@ class MonitorView(ScrollArea):
         h.addWidget(status_lbl)
         return (w, icon_lbl, status_lbl)
 
-    # ── Iconos con caché (evita regenerar pixmaps en cada frame) ──
+    # ── Iconos con caché ──
 
     def _px(self, kind, size):
         key = (kind, size)
@@ -331,7 +392,6 @@ class MonitorView(ScrollArea):
             "Todos los archivos (*.*)"
         )
         if file_path:
-            # Sincronizar el combo sin re-disparar _on_camera_select
             idx = self.cam_combo.findData("IMAGE")
             if idx >= 0:
                 self.cam_combo.blockSignals(True)
@@ -384,8 +444,7 @@ class MonitorView(ScrollArea):
             self.camera_changed.emit(data, False)
 
     def set_source_index(self, source):
-        """Sincroniza el combo con un source externo (p. ej. el editor de
-        zonas) sin re-emitir camera_changed."""
+        """Sincroniza el combo con un source externo sin re-emitir."""
         idx = self.cam_combo.findData(int(source) if isinstance(source, str) and source.isdigit() else source)
         if idx is not None and idx >= 0:
             self.cam_combo.blockSignals(True)
@@ -402,7 +461,21 @@ class MonitorView(ScrollArea):
             self.btn_pause.setIcon(FIF.PAUSE)
 
     def _clear_logs(self):
-        self.log_list.clear()
+        for card in self._event_cards:
+            self.log_layout.removeWidget(card)
+            card.deleteLater()
+        self._event_cards.clear()
+
+    def add_log_event(self, ts, zone, person, infraction, relay_blocked):
+        """Inserta una tarjeta de evento al principio de la lista."""
+        card = EventCard(ts, zone, person, infraction, relay_blocked, self.log_container)
+        self.log_layout.insertWidget(0, card)
+        self._event_cards.insert(0, card)
+        while len(self._event_cards) > 30:
+            oldest = self._event_cards.pop()
+            self.log_layout.removeWidget(oldest)
+            oldest.deleteLater()
+        self.log_scroll.verticalScrollBar().setValue(0)
 
     @Slot(object, object)
     def update_frame(self, frame, metadata):
@@ -414,7 +487,6 @@ class MonitorView(ScrollArea):
             status_text = status or "Cámara no disponible"
             self.video_view.set_no_camera(status_text)
             self.chip_fps.set_status("-- fps", "idle")
-            # Mantener chip de imagen si aplica
             if "imagen" not in self.chip_signal._last[0].lower():
                 self.chip_signal.set_status("Sin señal", "bad")
             self.chip_relay.set_status("Relé inactivo", "idle")
@@ -429,7 +501,6 @@ class MonitorView(ScrollArea):
         self.video_view.set_frame(frame)
 
         fps = metadata.get("fps", 0.0)
-        # En modo imagen el fps es 0 y no tiene sentido mostrarlo igual que video
         if status == "Imagen evaluada":
             self.chip_fps.set_status("Imagen", "idle")
             self.chip_signal.set_status("Imagen estática", "warn")
@@ -475,13 +546,14 @@ class MonitorView(ScrollArea):
 
         self._update_person_telemetry()
 
-        for alert_txt in metadata.get("alerts", []):
-            ts = metadata.get("timestamp", "")
-            log_line = f"{ts}   {alert_txt}"
-            items = self.log_list.items
-            if not items or items[-1].text() != log_line:
-                self.log_list.addItem(log_line)
-                self.log_list.scrollToBottom()
+        # Agregar eventos estructurados a las tarjetas del log
+        for ev in metadata.get("events", []):
+            ts = ev.get("ts", "")
+            zone = ev.get("zone", "GENERAL")
+            person = ev.get("person", "--")
+            infraction = ev.get("infraction", "Incumplimiento")
+            blocked = ev.get("relay") == "Bloqueado"
+            self.add_log_event(ts, zone, person, infraction, blocked)
 
     def _on_person_selected(self, index):
         self._update_person_telemetry()

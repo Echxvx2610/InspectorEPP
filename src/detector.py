@@ -28,12 +28,14 @@ def _primer_existente(candidatos):
 
 
 class PPEDetector:
-    def __init__(self, model_path=paths.MODELS_DIR / "ppe_best.pt"):
+    def __init__(self, model_path=paths.PPE_MODEL_PATH):
         self._next_fallback_id = 1
 
-        # --- Modelo EPP (propio, YOLO26) ---
+        # --- Modelo EPP (propio, YOLO) ---
         ppe_path = _primer_existente([
             model_path,
+            paths.PPE_MODEL_PATH,
+            paths.MODELS_DIR / "epp_v2.pt",
             paths.MODELS_DIR / "ppe_best.pt",
             paths.MODELS_DIR / "ppe_yolov8.pt",
         ])
@@ -51,18 +53,18 @@ class PPEDetector:
         self.model = self.ppe_model or self.person_model
 
         if self.ppe_model is None:
-            print("[PPEDetector] AVISO: no se encontró models/ppe_best.pt; "
+            print("[PPEDetector] AVISO: no se encontró models/epp_v2.pt ni models/ppe_best.pt; "
                   "no habrá detecciones de EPP.")
         if self.person_model is None:
             print("[PPEDetector] AVISO: no se encontró modelo COCO de personas; "
                   "se usará la clase PERSON del modelo EPP (débil).")
 
-    def detect_and_track(self, frame, conf=0.35, conf_ppe=0.25):
+    def detect_and_track(self, frame, conf=0.35, conf_ppe=0.20):
         """
         Detección de personas (con tracking) y de EPP.
 
         conf      -> umbral para personas
-        conf_ppe  -> umbral para EPP (más bajo: BOOTS sale con ~0.4)
+        conf_ppe  -> umbral para EPP (por defecto 0.20 para facilitar detección de botas y batas)
 
         Returns:
             persons (list): [{'id': int, 'bbox': [x1, y1, x2, y2], 'conf': float}]

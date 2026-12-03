@@ -17,7 +17,8 @@ PPE_ES_NAMES = {
     "glasses": "lentes de seguridad",
     "gloves": "guantes",
     "mask": "mascarilla",
-    "boots": "botas de seguridad"
+    "boots": "botas de seguridad",
+    "esd_smock": "bata antiestática"
 }
 
 

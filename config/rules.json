@@ -28,8 +28,7 @@
   },
   "SMT": {
     "requeridos": [
-      "esd_smock",
-      "glasses"
+      "esd_smock"
     ],
     "mensaje": "Se requiere el uso de bata antiestatica y lentes de seguridad",
     "mensaje_error": "Se requiere el uso de bata antiestatica y lentes de seguridad"

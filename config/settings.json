@@ -1,0 +1,10 @@
+{
+  "default_camera": "0",
+  "confidence_threshold": 0.5,
+  "ppe_confidence_threshold": 0.5,
+  "grace_period_frames": 49,
+  "tts_enabled": true,
+  "tts_cooldown_seconds": 10,
+  "arduino_relay_enabled": true,
+  "arduino_port": "/dev/ttyUSB0"
+}

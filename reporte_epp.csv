@@ -1,0 +1,195 @@
+Hora,Cámara,Zona,Persona,Infracción,Regla,Relé
+14:26:29,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:24,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:23,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:19,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:18,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:09,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:09,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:09,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:26:08,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:58,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:56,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:51,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:47,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:47,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:46,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:44,camara_0,gabinetes,#45,Falta boots,SMT,Bloqueado
+14:25:38,camara_0,gabinetes,#45,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:33,camara_0,gabinetes,#36,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:32,camara_0,gabinetes,#36,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:29,camara_0,gabinetes,#23,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:15,camara_0,gabinetes,#8,Falta boots,SMT,Bloqueado
+14:25:13,camara_0,gabinetes,#8,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:13,camara_0,gabinetes,#8,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:10,camara_0,gabinetes,#8,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:08,camara_0,gabinetes,#8,"Falta esd_smock, boots",SMT,Bloqueado
+14:25:07,camara_0,gabinetes,#8,Falta boots,SMT,Bloqueado
+14:25:05,camara_0,gabinetes,#8,Falta boots,SMT,Bloqueado
+14:22:38,camara_0,gabinetes,#129,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:38,camara_0,gabinetes,#129,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:38,camara_0,gabinetes,#129,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:33,camara_0,gabinetes,#127,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:33,camara_0,gabinetes,#129,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:33,camara_0,gabinetes,#127,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:31,camara_0,gabinetes,#123,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:27,camara_0,gabinetes,#111,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:27,camara_0,gabinetes,#103,Falta boots,SMT,Bloqueado
+14:22:18,camara_0,gabinetes,#88,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:18,camara_0,gabinetes,#88,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:18,camara_0,gabinetes,#88,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:17,camara_0,gabinetes,#91,Falta boots,SMT,Bloqueado
+14:22:16,camara_0,gabinetes,#88,Falta boots,SMT,Bloqueado
+14:22:16,camara_0,gabinetes,#87,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:15,camara_0,gabinetes,#87,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:06,camara_0,gabinetes,#61,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:05,camara_0,gabinetes,#69,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:04,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:22:03,camara_0,gabinetes,#61,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:03,camara_0,gabinetes,#61,"Falta esd_smock, boots",SMT,Bloqueado
+14:22:01,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:59,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:57,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:55,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:54,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:54,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:53,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:51,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:46,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:43,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:42,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:42,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:41,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:40,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+14:21:40,camara_0,gabinetes,#61,Falta boots,SMT,Bloqueado
+11:57:32,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:32,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:32,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:32,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:31,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:31,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:31,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:31,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:31,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:30,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:30,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:30,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:30,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:29,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:28,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:28,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:28,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:27,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:27,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:27,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:27,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:26,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:25,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:25,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:25,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:25,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:24,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:24,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:24,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:22,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:21,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:21,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:21,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:21,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:20,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#33,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:19,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:18,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:17,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:16,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:15,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,Falta glasses,SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:14,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,Falta glasses,SMT,Bloqueado
+11:57:13,camara_0,Linea 2,#30,Falta glasses,SMT,Bloqueado
+11:57:12,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:12,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:12,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:12,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:11,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+11:57:11,camara_0,Linea 2,#30,"Falta esd_smock, glasses",SMT,Bloqueado
+10:00:00,camara_0,GENERAL,#1,Falta casco,GENERAL,Bloqueado
+10:00:00,camara_0,GENERAL,#1,Falta casco,GENERAL,Bloqueado

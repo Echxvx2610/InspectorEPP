@@ -10,10 +10,10 @@ Pipeline:
   1. Captura de frame (Cámara / Video / RTSP / Imagen estática)
   2. Módulo Geométrico: Dibujar zonas de seguridad delimitadas
   3. Módulo Conexionista: Detección + Tracking (YOLO + ByteTrack)
-  4. Módulo Geométrico: Asociación Persona <-> EPP y Ubicación en zona (Pies)
+  4. Módulo Geométrico: Asociación Persona <-> EPP y Ubicación en zona (Pies o Cuerpo)
   5. Módulo Simbólico: Evaluación de reglas por zona
   6. Módulo Temporal: Filtro anti-parpadeo de violaciones
-  7. Alertas / Notificaciones
+  7. Alertas / Notificaciones / Hardware (Arduino Nano WS2812B / Relé)
 """
 
 import os
@@ -31,6 +31,7 @@ from src.association import PPEAssociator
 from src.rule_engine import RuleEngine
 from src.temporal import TemporalFilter
 from src.alert_system import AlertSystem
+from src.arduino_controller import ArduinoController, default_serial_port
 from src import paths
 
 SETTINGS_PATH = str(paths.SETTINGS_PATH)  # absoluta: ver src/paths.py
@@ -73,9 +74,17 @@ class VideoWorker(QThread):
         self.rule_engine = RuleEngine()
         self.temporal = TemporalFilter(grace_period_sec=1.5, min_consecutive_frames=4)
         self.alert_system = AlertSystem()
+        self.arduino = ArduinoController()
 
-        # umbral propio para EPP
-        self.conf_ppe = 0.25
+        # umbral propio para EPP (por defecto 0.20)
+        self.conf_ppe = 0.20
+
+        # Control anti-saturación de eventos y TTS: registrar timestamp del último evento por persona
+        # Se conserva en memoria reciente para evitar registrar la misma infracción continuamente
+        self._person_last_event = {}  # {person_id: timestamp_ultimo_evento}
+        self._person_last_seen = {}   # {person_id: timestamp_ultimo_avistamiento}
+        self._event_interval = 12.0   # Segundos mínimos entre eventos repetidos de la misma persona
+        self.tts_enabled = True
 
         self._load_settings()
 
@@ -91,10 +100,17 @@ class VideoWorker(QThread):
         """Aplica los ajustes de la vista de Ajustes en caliente."""
         with QMutexLocker(self._mutex):
             self.conf_threshold = float(s.get("confidence_threshold", 0.30))
-            self.conf_ppe = float(s.get("ppe_confidence_threshold", 0.25))
+            self.conf_ppe = float(s.get("ppe_confidence_threshold", 0.20))
             self.temporal.min_consecutive_frames = int(
                 s.get("grace_period_frames", 4)
             )
+            self.tts_enabled = bool(s.get("tts_enabled", True))
+            cooldown = float(s.get("tts_cooldown_seconds", 4.0))
+            self.alert_system.cooldown = cooldown
+
+        arduino_enabled = bool(s.get("arduino_relay_enabled", False))
+        arduino_port = str(s.get("arduino_port") or default_serial_port()).strip()
+        self.arduino.configure(enabled=arduino_enabled, port=arduino_port)
 
     def reload_zones(self):
         """Recarga la configuración de zonas desde archivo."""
@@ -187,6 +203,7 @@ class VideoWorker(QThread):
         with QMutexLocker(self._mutex):
             conf = self.conf_threshold
             conf_ppe = self.conf_ppe
+            tts_active = self.tts_enabled
 
         # A. Dibujar zonas de seguridad delimitadas sobre el frame
         annotated_frame = self.zone_manager.draw_zones(
@@ -209,17 +226,23 @@ class VideoWorker(QThread):
         alerts = []
         events = []
         active_zones_found = set()
+        now_ts = time.time()
 
         for p in persons:
             pid = p["id"]
             px1, py1, px2, py2 = p["bbox"]
+            self._person_last_seen[pid] = now_ts
 
-            # Punto de evaluación geométrica: centro inferior de los pies
+            # Puntos de evaluación geométrica:
+            # 1. Punto de pies (centro inferior)
+            # 2. Punto centro de masa (torso) para perspectivas no cenitales o zonas elevadas/pared
             feet_point = (int((px1 + px2) / 2), int(py2))
+            center_point = (int((px1 + px2) / 2), int((py1 + py2) / 2))
 
-            zone = self.zone_manager.find_zone_for_point(
-                feet_point, camera_key=cam_key
-            )
+            zone = self.zone_manager.find_zone_for_point(feet_point, camera_key=cam_key)
+            if zone is None:
+                zone = self.zone_manager.find_zone_for_point(center_point, camera_key=cam_key)
+
             zone_profile = zone.get("perfil") if zone else None
             zone_name = zone.get("nombre") if zone else "Fuera de zona"
 
@@ -241,10 +264,12 @@ class VideoWorker(QThread):
                 color = (160, 160, 160)
                 status_text = "FUERA DE ZONA"
                 tag_bg = (60, 60, 60)
+                self._person_last_event.pop(pid, None)
             elif eval_res["is_safe"]:
                 color = (50, 205, 50)
                 status_text = "CONFORME"
                 tag_bg = (30, 140, 30)
+                self._person_last_event.pop(pid, None)
             else:
                 color = (40, 40, 230)
                 status_text = f"FALTA EPP ({', '.join(eval_res['missing'])})"
@@ -253,23 +278,30 @@ class VideoWorker(QThread):
                 if is_confirmed_alarm:
                     global_safe = False
                     relay_blocked = True
-                    alert_msg = (
-                        f"Persona #{pid} en {zone_name} "
-                        f"({zone_profile}): {eval_res['explanation']}"
-                    )
-                    alerts.append(alert_msg)
-                    events.append({
-                        "ts": time.strftime("%H:%M:%S"),
-                        "cam": cam_key,
-                        "zone": zone_name,
-                        "person": f"#{pid}",
-                        "infraction": f"Falta {', '.join(eval_res['missing'])}",
-                        "rule": zone_profile or "--",
-                        "relay": "Bloqueado",
-                    })
-                    self.alert_system.trigger_alert(
-                        f"Infracción en {zone_name}: {eval_res['explanation']}"
-                    )
+
+                    # Control anti-saturación: solo emitir evento y voz si es nuevo
+                    # o si han pasado al menos 12 segundos desde el último registro
+                    last_ev_ts = self._person_last_event.get(pid, 0.0)
+                    if now_ts - last_ev_ts > self._event_interval:
+                        self._person_last_event[pid] = now_ts
+                        alert_msg = (
+                            f"Persona #{pid} en {zone_name} "
+                            f"({zone_profile}): {eval_res['explanation']}"
+                        )
+                        alerts.append(alert_msg)
+                        events.append({
+                            "ts": time.strftime("%H:%M:%S"),
+                            "cam": cam_key,
+                            "zone": zone_name,
+                            "person": f"#{pid}",
+                            "infraction": f"Falta {', '.join(eval_res['missing'])}",
+                            "rule": zone_profile or "--",
+                            "relay": "Bloqueado",
+                        })
+                        if tts_active:
+                            self.alert_system.trigger_alert(
+                                f"Atención: Persona {pid} en {zone_name}, {eval_res['explanation']}"
+                            )
 
             cv2.rectangle(
                 annotated_frame, (px1, py1), (px2, py2), color, 2, cv2.LINE_AA
@@ -302,13 +334,21 @@ class VideoWorker(QThread):
                 "rule": eval_res["explanation"]
             })
 
-        self.temporal.cleanup_old_tracks([p["id"] for p in persons])
+        # Limpiar tracks y timestamps viejos:
+        # Se conserva el historial reciente durante 10 segundos para no perder el ID
+        # por una oclusión momentánea de 1-2 frames
+        active_ids = [p["id"] for p in persons]
+        self.temporal.cleanup_old_tracks(active_ids)
+        for pid, last_seen in list(self._person_last_seen.items()):
+            if pid not in active_ids and (now_ts - last_seen > 10.0):
+                self._person_last_seen.pop(pid, None)
+                self._person_last_event.pop(pid, None)
 
         zone_display = ", ".join(active_zones_found) if active_zones_found else "GENERAL"
         metadata = {
             "timestamp": time.strftime("%H:%M:%S"),
             "camera_available": True,
-            "status": "Imagen evaluada",
+            "status": "Transmisión activa",
             "persons": persons_meta,
             "global_safe": global_safe,
             "active_zone": zone_display,
@@ -326,6 +366,7 @@ class VideoWorker(QThread):
         frame = cv2.imread(str(src))
         if frame is None:
             self.status_message.emit(f"No se pudo leer la imagen: {src}")
+            self.arduino.set_state("IDLE")
             metadata = {
                 "timestamp": time.strftime("%H:%M:%S"),
                 "camera_available": False,
@@ -352,11 +393,14 @@ class VideoWorker(QThread):
         annotated, metadata = self._process_frame(frame, "0")
         metadata["status"] = "Imagen evaluada"
         metadata["camera_available"] = True
+        target_state = "LOCK" if metadata.get("relay_blocked") else "OK"
+        self.arduino.set_state(target_state)
         self.fps_updated.emit(0.0)
         self._emit_frame(annotated, metadata)
 
         # Mantener el resultado visible hasta que cambie la fuente
         while self._running:
+            self.arduino.set_state(target_state)
             with QMutexLocker(self._mutex):
                 current_src = self.source
             if not _is_image_path(current_src) or current_src != src:
@@ -380,7 +424,6 @@ class VideoWorker(QThread):
             # ── Modo imagen estática ──
             if _is_image_path(src):
                 self._run_image_mode(src)
-                # Reiniciar contadores de FPS tras salir del modo imagen
                 fps_count = 0
                 fps_start = time.time()
                 current_fps = 0.0
@@ -399,6 +442,7 @@ class VideoWorker(QThread):
 
                 if self.cap is None or not self.cap.isOpened():
                     self.status_message.emit(f"Cámara {src} no disponible.")
+                    self.arduino.set_state("IDLE")
                     metadata = {
                         "timestamp": time.strftime("%H:%M:%S"),
                         "camera_available": False,
@@ -429,6 +473,7 @@ class VideoWorker(QThread):
                     ret, frame = self.cap.read()
 
                 if not ret or frame is None:
+                    self.arduino.set_state("IDLE")
                     metadata = {
                         "timestamp": time.strftime("%H:%M:%S"),
                         "camera_available": False,
@@ -444,136 +489,14 @@ class VideoWorker(QThread):
                     self.fps_updated.emit(0.0)
                     self._emit_frame(None, metadata)
                     if is_stream:
-                        # Forzar reconexión en el siguiente ciclo
                         self.cap.release()
                         self.cap = None
                     self.msleep(500)
                     continue
 
-            # ── Pipeline Neuro-Simbólico ──
-            cam_key = f"camara_{src}" if str(src).isdigit() else "camara_0"
-
-            with QMutexLocker(self._mutex):
-                conf = self.conf_threshold
-                conf_ppe = self.conf_ppe
-
-            annotated_frame = frame.copy()
-
-            # A. Dibujar zonas de seguridad delimitadas sobre el frame
-            annotated_frame = self.zone_manager.draw_zones(
-                annotated_frame, camera_key=cam_key
-            )
-
-            # B. Inferencia conexionista + tracking de personas y EPP
-            persons, ppe_items, _ = self.detector.detect_and_track(
-                frame, conf=conf, conf_ppe=conf_ppe
-            )
-
-            # C. Asociación geométrica Persona <-> EPP
-            associations = self.associator.associate(persons, ppe_items)
-            self._draw_ppe_items(annotated_frame, ppe_items)
-
-            # D. Evaluación simbólica y temporal por persona
-            persons_meta = []
-            global_safe = True
-            relay_blocked = False
-            alerts = []
-            events = []
-            active_zones_found = set()
-
-            for p in persons:
-                pid = p["id"]
-                px1, py1, px2, py2 = p["bbox"]
-
-                # Punto de evaluación geométrica: centro inferior de los pies
-                feet_point = (int((px1 + px2) / 2), int(py2))
-
-                zone = self.zone_manager.find_zone_for_point(
-                    feet_point, camera_key=cam_key
-                )
-                zone_profile = zone.get("perfil") if zone else None
-                zone_name = zone.get("nombre") if zone else "Fuera de zona"
-
-                if zone_profile:
-                    active_zones_found.add(zone_name)
-
-                assoc_data = associations.get(pid, {"present_ppe": [], "items": []})
-                present_ppe = assoc_data["present_ppe"]
-
-                eval_res = self.rule_engine.evaluate_person(
-                    present_ppe, zone_profile, zone_name
-                )
-                is_violating = not eval_res["is_safe"]
-
-                is_confirmed_alarm = self.temporal.update(pid, is_violating)
-
-                # Anotación visual de la persona en el frame
-                if not zone_profile:
-                    color = (160, 160, 160)
-                    status_text = "FUERA DE ZONA"
-                    tag_bg = (60, 60, 60)
-                elif eval_res["is_safe"]:
-                    color = (50, 205, 50)
-                    status_text = "CONFORME"
-                    tag_bg = (30, 140, 30)
-                else:
-                    color = (40, 40, 230)
-                    status_text = f"FALTA EPP ({', '.join(eval_res['missing'])})"
-                    tag_bg = (30, 30, 180)
-
-                    if is_confirmed_alarm:
-                        global_safe = False
-                        relay_blocked = True
-                        alert_msg = (
-                            f"Persona #{pid} en {zone_name} "
-                            f"({zone_profile}): {eval_res['explanation']}"
-                        )
-                        alerts.append(alert_msg)
-                        events.append({
-                            "ts": time.strftime("%H:%M:%S"),
-                            "cam": cam_key,
-                            "zone": zone_name,
-                            "person": f"#{pid}",
-                            "infraction": f"Falta {', '.join(eval_res['missing'])}",
-                            "rule": zone_profile or "--",
-                            "relay": "Bloqueado",
-                        })
-                        self.alert_system.trigger_alert(
-                            f"Infracción en {zone_name}: {eval_res['explanation']}"
-                        )
-
-                cv2.rectangle(
-                    annotated_frame, (px1, py1), (px2, py2), color, 2, cv2.LINE_AA
-                )
-
-                badge_text = f"#{pid} {status_text}"
-                (tw, th), _ = cv2.getTextSize(
-                    badge_text, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1
-                )
-                cv2.rectangle(
-                    annotated_frame,
-                    (px1, max(0, py1 - th - 8)), (px1 + tw + 8, py1),
-                    tag_bg, -1
-                )
-                cv2.putText(
-                    annotated_frame, badge_text, (px1 + 4, max(12, py1 - 4)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA
-                )
-
-                cv2.circle(annotated_frame, feet_point, 4, color, -1)
-
-                persons_meta.append({
-                    "id": pid,
-                    "zone": zone_name,
-                    "profile": zone_profile or "GENERAL",
-                    "is_safe": eval_res["is_safe"],
-                    "bbox": [px1, py1, px2, py2],
-                    "present_ppe": present_ppe,
-                    "missing_ppe": eval_res["missing"],
-                    "rule": eval_res["explanation"]
-                })
-
-            self.temporal.cleanup_old_tracks([p["id"] for p in persons])
+            # ── Pipeline Neuro-Simbólico usando _process_frame ──
+            annotated_frame, metadata = self._process_frame(frame, src)
+            self.arduino.set_state("LOCK" if metadata.get("relay_blocked") else "OK")
 
             # Cálculo de FPS real
             fps_count += 1
@@ -584,29 +507,14 @@ class VideoWorker(QThread):
                 fps_start = now
                 self.fps_updated.emit(current_fps)
 
-            zone_display = ", ".join(active_zones_found) if active_zones_found else "GENERAL"
-            metadata = {
-                "timestamp": time.strftime("%H:%M:%S"),
-                "camera_available": True,
-                "status": "Transmisión activa",
-                "persons": persons_meta,
-                "global_safe": global_safe,
-                "active_zone": zone_display,
-                "fps": current_fps,
-                "relay_blocked": relay_blocked,
-                "alerts": alerts,
-                "events": events,
-                # Frame BGR original (sin zonas/cajas dibujadas), para el
-                # editor de zonas: los polígonos deben marcarse sobre
-                # la imagen limpia de la cámara.
-                "raw": frame
-            }
+            metadata["fps"] = current_fps
 
             if self._running:
                 self._emit_frame(annotated_frame, metadata)
 
             self.msleep(10)
 
+        self.arduino.close()
         if self.cap is not None:
             self.cap.release()
             self.cap = None

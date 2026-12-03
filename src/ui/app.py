@@ -3,12 +3,13 @@ Ventana Principal — Guardián EPP (PyQt-Fluent-Widgets).
 FluentWindow con NavigationInterface reemplaza al sidebar QSS + QStackedWidget.
 
 Incluye captura global de excepciones: si algo revienta en el arranque,
-se escribe el traceback a guardian_error.log (y se muestra un diálogo)
+se escribe el traceback a guardian_error.log (y se muestra un diálogo con rate-limit)
 en lugar de que la consola se cierre sin mostrar nada.
 """
 
 import sys
 import os
+import time
 from pathlib import Path
 import traceback
 
@@ -25,9 +26,12 @@ from qfluentwidgets import (
     setTheme, Theme, Dialog
 )
 
+_last_error_dialog_time = 0.0
+
 
 def _excepthook(exc_type, exc_value, exc_tb):
-    """Escribe cualquier excepción no capturada a guardian_error.log."""
+    """Escribe cualquier excepción no capturada a guardian_error.log con rate-limit para evitar congelamiento."""
+    global _last_error_dialog_time
     msg = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
     print(msg, file=sys.stderr, flush=True)  # a consola por si se ejecuta desde terminal
     try:
@@ -36,13 +40,18 @@ def _excepthook(exc_type, exc_value, exc_tb):
             f.write(msg + "\n" + "-" * 60 + "\n")
     except Exception:
         pass
-    try:
-        dlg = Dialog("Error inesperado", msg[-800:], None)
-        dlg.cancelButton.hide()
-        dlg.buttonLayout.insertStretch(0)
-        dlg.exec()
-    except Exception:
-        pass
+
+    # Rate-limit estricto: máximo 1 diálogo cada 15 segundos para no saturar bucles de eventos Qt
+    now = time.time()
+    if now - _last_error_dialog_time > 15.0:
+        _last_error_dialog_time = now
+        try:
+            dlg = Dialog("Error inesperado", msg[-800:], None)
+            dlg.cancelButton.hide()
+            dlg.buttonLayout.insertStretch(0)
+            dlg.exec()
+        except Exception:
+            pass
 
 
 sys.excepthook = _excepthook
@@ -107,21 +116,29 @@ class MainWindow(FluentWindow):
         self.video_worker.start()
 
     def _on_frame_received(self, frame, meta):
-        if frame is not None:
-            self._last_frame = frame
-            self.view_monitor.update_frame(frame, meta)
-            # Alimentar el lienzo del editor de zonas con el frame SIN
-            # anotaciones (para trazarse encima); la vista se auto-limita
-            # a ~5 Hz y solo repinta cuando su pestaña está activa.
-            if self.view_zones.isVisible():
-                self.view_zones.set_sample_frame(meta.get("raw", frame))
-        else:
-            self.view_monitor.update_frame(frame, meta)
-        for ev in meta.get("events", []):
-            self.view_events.add_event(
-                ev["ts"], ev["cam"], ev["zone"], ev["person"],
-                ev["infraction"], ev["rule"], ev["relay"]
-            )
+        try:
+            if frame is not None:
+                self._last_frame = frame
+                self.view_monitor.update_frame(frame, meta)
+                # Alimentar el lienzo del editor de zonas con el frame SIN
+                # anotaciones (para trazarse encima); la vista se auto-limita
+                # a ~5 Hz y solo repinta cuando su pestaña está activa.
+                if self.view_zones.isVisible():
+                    self.view_zones.set_sample_frame(meta.get("raw", frame))
+            else:
+                self.view_monitor.update_frame(frame, meta)
+
+            events = meta.get("events", [])
+            for ev in events:
+                try:
+                    self.view_events.add_event(
+                        ev["ts"], ev["cam"], ev["zone"], ev["person"],
+                        ev["infraction"], ev["rule"], ev["relay"]
+                    )
+                except Exception as ex:
+                    print(f"Error registrando evento en auditoría: {ex}", file=sys.stderr)
+        except Exception as ex:
+            print(f"Error procesando frame en MainWindow: {ex}", file=sys.stderr)
 
     def _on_camera_changed(self, source, _is_sim=False):
         self.video_worker.set_source(source)
@@ -159,6 +176,7 @@ class MainWindow(FluentWindow):
         if hasattr(self, "video_worker"):
             if self.video_worker.isRunning():
                 self.video_worker.stop()
+            self.video_worker.arduino.close()
             self.video_worker.alert_system.close()
             self.video_worker.detector.close()
         event.accept()

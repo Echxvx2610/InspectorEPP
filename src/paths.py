@@ -30,5 +30,5 @@ ZONES_PATH = CONFIG_DIR / "zones.json"
 CLASSES_PATH = CONFIG_DIR / "classes.json"
 SETTINGS_PATH = CONFIG_DIR / "settings.json"
 
-PPE_MODEL_PATH = MODELS_DIR / "ppe_best.pt"
+PPE_MODEL_PATH = MODELS_DIR / "epp_v2.pt"
 PERSON_MODEL_PATH = MODELS_DIR / "person_coco.pt"
