@@ -16,7 +16,7 @@ from qfluentwidgets import (
     CardWidget, ComboBox, PushButton, PrimaryPushButton, BodyLabel,
     CaptionLabel, SubtitleLabel, StrongBodyLabel, ScrollArea,
     InfoBadge, InfoBadgePosition, FluentIcon as FIF,
-    isDarkTheme, Theme
+    FluentSystemColor, isDarkTheme
 )
 
 from src.ui.icons import (
@@ -25,19 +25,25 @@ from src.ui.icons import (
 
 
 class VideoLabel(QLabel):
-    """Visor de video responsivo o pantalla negra con icono si no hay cámara."""
+    """Visor de video responsivo o pantalla de espera si no hay cámara."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAlignment(Qt.AlignCenter)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setStyleSheet(
-            "background-color: #0c0d0e; border-radius: 8px;"
-        )
         self.setMinimumSize(480, 320)
         self._current_pixmap = None
         self._no_camera_message = "Cámara no disponible"
-        self._update_display()
+        self.apply_theme()
+
+    def apply_theme(self):
+        """Adapta el fondo de espera al tema claro/oscuro actual."""
+        background = "#0c0d0e" if isDarkTheme() else "#e9e9e9"
+        self.setStyleSheet(
+            f"background-color: {background}; border-radius: 8px;"
+        )
+        if self._current_pixmap is None:
+            self._update_display()
 
     def set_frame(self, frame_bgr):
         if frame_bgr is None:
@@ -70,25 +76,28 @@ class VideoLabel(QLabel):
             self.setPixmap(scaled)
             return
 
+        dark = isDarkTheme()
         placeholder = QPixmap(w, h)
-        placeholder.fill(QColor("#0d0f12"))
+        placeholder.fill(QColor("#0d0f12" if dark else "#f3f3f3"))
         painter = QPainter(placeholder)
         painter.setRenderHint(QPainter.Antialiasing)
 
         icon_size = 48
-        cam_pixmap = pixmap_camera_off(color="#4b5563", size=icon_size)
+        cam_pixmap = pixmap_camera_off(
+            color="#4b5563" if dark else "#8a8a8a", size=icon_size
+        )
         ix = (w - icon_size) // 2
         iy = (h - icon_size) // 2 - 18
         painter.drawPixmap(ix, iy, cam_pixmap)
 
-        painter.setPen(QColor("#9ca3af"))
+        painter.setPen(QColor("#9ca3af" if dark else "#4b5563"))
         font = QFont("Segoe UI", 11)
         font.setBold(True)
         painter.setFont(font)
         painter.drawText(QRect(0, iy + icon_size + 14, w, 22),
                          Qt.AlignCenter, self._no_camera_message)
 
-        painter.setPen(QColor("#6b7280"))
+        painter.setPen(QColor("#6b7280" if dark else "#6f7378"))
         painter.setFont(QFont("Segoe UI", 9))
         painter.drawText(QRect(0, iy + icon_size + 36, w, 20),
                          Qt.AlignCenter,
@@ -100,20 +109,12 @@ class VideoLabel(QLabel):
 class StatusBadge(QWidget):
     """Equivalente Fluent del StatusChip: [● texto] usando InfoBadge."""
 
-    _STYLE = {
-        "idle": ("#9a9a9a", "#f5f5f5"),
-        "ok":   ("#107c10", "#f1faf1"),
-        "warn": ("#f7630c", "#fff8e5"),
-        "bad":  ("#d13438", "#fdf3f4"),
-    }
-
     def __init__(self, text="", state="idle", parent=None):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(12, 5, 14, 5)
         lay.setSpacing(8)
 
-        fg, bg = self._STYLE.get(state, self._STYLE["idle"])
         self.badge = InfoBadge.error(text) if state == "bad" else (
             InfoBadge.success(text) if state == "ok" else (
                 InfoBadge.warning(text) if state == "warn" else InfoBadge.info(text)
@@ -147,28 +148,17 @@ class EventCard(QWidget):
     def __init__(self, ts, zone, person, infraction, is_blocked, parent=None):
         super().__init__(parent)
         self._key = (ts, zone, person, infraction, bool(is_blocked))
-
-        color = "#d13438" if is_blocked else "#107c10"
+        self.is_blocked = bool(is_blocked)
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(
-            f"background-color: #fafafa;"
-            f"border-left: 3px solid {color};"
-            f"border-radius: 4px;"
-            f"padding: 6px;"
-        )
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 8, 6)
         lay.setSpacing(8)
 
-        icon_lbl = QLabel()
-        icon_lbl.setFixedSize(16, 16)
-        icon_lbl.setAlignment(Qt.AlignCenter)
-        if is_blocked:
-            icon_lbl.setPixmap(pixmap_x(color=color, size=16))
-        else:
-            icon_lbl.setPixmap(pixmap_check(color=color, size=16))
-        lay.addWidget(icon_lbl)
+        self.icon_lbl = QLabel()
+        self.icon_lbl.setFixedSize(16, 16)
+        self.icon_lbl.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.icon_lbl)
 
         title = StrongBodyLabel(f"{zone} · Persona {person}")
         lay.addWidget(title)
@@ -179,6 +169,26 @@ class EventCard(QWidget):
 
         ts_lbl = CaptionLabel(str(ts))
         lay.addWidget(ts_lbl)
+
+        self.apply_theme()
+
+    def _color(self):
+        if self.is_blocked:
+            return FluentSystemColor.CRITICAL_FOREGROUND.color().name()
+        return FluentSystemColor.SUCCESS_FOREGROUND.color().name()
+
+    def apply_theme(self):
+        """Actualiza fondo y borde semántico sin fijar un tema."""
+        color = self._color()
+        background = "#2b2b2b" if isDarkTheme() else "#fafafa"
+        self.setStyleSheet(
+            f"background-color: {background};"
+            f"border-left: 3px solid {color};"
+            f"border-radius: 4px;"
+            f"padding: 6px;"
+        )
+        icon = pixmap_x if self.is_blocked else pixmap_check
+        self.icon_lbl.setPixmap(icon(color=color, size=16))
 
 
 class MonitorView(ScrollArea):
@@ -195,6 +205,9 @@ class MonitorView(ScrollArea):
         self.vBoxLayout.setContentsMargins(24, 16, 24, 16)
         self.vBoxLayout.setSpacing(12)
         self.setWidget(container)
+        # Deja ver el fondo del tema (oscuro/claro) en vez del gris por defecto
+        # del viewport de QScrollArea, que ignora los temas de qfluentwidgets.
+        self.enableTransparentBackground()
         self._px_cache = {}
         self._init_ui()
 
@@ -259,7 +272,7 @@ class MonitorView(ScrollArea):
 
         # Estado
         self.state_icon_lbl = QLabel()
-        self.state_icon_lbl.setPixmap(pixmap_dot(size=20))
+        self.state_icon_lbl.setPixmap(self._px("dot", 20))
         self.state_icon_lbl.setFixedSize(20, 20)
         self.state_icon_lbl.setAlignment(Qt.AlignCenter)
         self.state_text_lbl = StrongBodyLabel("En espera")
@@ -367,11 +380,17 @@ class MonitorView(ScrollArea):
     # ── Iconos con caché ──
 
     def _px(self, kind, size):
-        key = (kind, size)
+        key = (kind, size, isDarkTheme())
         px = self._px_cache.get(key)
         if px is None:
             fn = {"check": pixmap_check, "x": pixmap_x, "dot": pixmap_dot}[kind]
-            px = fn(size=size)
+            if kind == "check":
+                color = FluentSystemColor.SUCCESS_FOREGROUND.color().name()
+            elif kind == "x":
+                color = FluentSystemColor.CRITICAL_FOREGROUND.color().name()
+            else:
+                color = "#9a9a9a" if isDarkTheme() else "#8a8a8a"
+            px = fn(color=color, size=size)
             self._px_cache[key] = px
         return px
 
@@ -381,6 +400,23 @@ class MonitorView(ScrollArea):
             return
         label._icon_kind = kind
         label.setPixmap(self._px(kind, size))
+
+    def refresh_theme(self):
+        """Reaplica los colores propios tras cambiar de tema."""
+        self.video_view.apply_theme()
+        for card in self._event_cards:
+            card.apply_theme()
+        self._px_cache.clear()
+        for _, icon_lbl, _ in self.ppe_items.values():
+            icon_lbl._icon_kind = None
+        self.state_icon_lbl._icon_kind = None
+        meta = self._current_metadata
+        if meta.get("camera_available", False):
+            kind = "check" if meta.get("global_safe", True) else "x"
+        else:
+            kind = "dot"
+        self._set_icon(self.state_icon_lbl, kind, 20)
+        self._update_person_telemetry()
 
     # ── Slots ──
 
@@ -492,7 +528,6 @@ class MonitorView(ScrollArea):
             self.chip_relay.set_status("Relé inactivo", "idle")
             self._set_icon(self.state_icon_lbl, "dot", 20)
             self.state_text_lbl.setText("Sin señal")
-            self.state_icon_lbl.setStyleSheet("color: #8a8a8a;")
             self.val_p_count.setText("0")
             self.val_v_count.setText("0")
             self.rule_detail_lbl.setText("Cámara no detectada o desconectada.")

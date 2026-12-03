@@ -6,12 +6,12 @@ Reestructurado con el patrón nativo de qfluentwidgets: SettingCardGroup + Setti
 import os
 import json
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSpacerItem, QSizePolicy, QLabel
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSpacerItem, QSizePolicy
 
 from qfluentwidgets import (
     ScrollArea, SettingCardGroup, SettingCard, PushSettingCard,
-    SwitchButton, Slider, SpinBox, LineEdit, FluentIcon as FIF,
-    InfoBar, InfoBarPosition, SubtitleLabel
+    SwitchButton, Slider, SpinBox, LineEdit, ComboBox, BodyLabel,
+    FluentIcon as FIF, InfoBar, InfoBarPosition, SubtitleLabel
 )
 
 from src import paths
@@ -23,9 +23,34 @@ SETTINGS_PATH = str(paths.SETTINGS_PATH)
 class _InputMixin:
     """Añade un widget de entrada al lado derecho de una SettingCard."""
 
-    def _add_widget(self, widget):
-        self.hBoxLayout.insertWidget(1, widget, 0, Qt.AlignRight)
-        widget.setFixedWidth(220)
+    def _add_widget(self, widget, width=220):
+        widget.setFixedWidth(width)
+        self.hBoxLayout.addWidget(widget, 0, Qt.AlignRight)
+        self.hBoxLayout.addSpacing(16)
+
+
+class ThemeCard(SettingCard, _InputMixin):
+    """Selector de tema de la interfaz (Automático / Oscuro / Claro)."""
+
+    def __init__(self, config, parent=None):
+        super().__init__(
+            FIF.PALETTE,
+            "Tema de la interfaz",
+            "Automático sigue el tema del sistema operativo",
+            parent=parent,
+        )
+        self.combo = ComboBox(self)
+        self.combo.addItem("Automático (sistema)", userData="AUTO")
+        self.combo.addItem("Oscuro", userData="DARK")
+        self.combo.addItem("Claro", userData="LIGHT")
+        current = str(config.get("theme_mode", "AUTO")).strip().upper()
+        idx = self.combo.findData(current)
+        if idx >= 0:
+            self.combo.setCurrentIndex(idx)
+        self._add_widget(self.combo)
+
+    def value(self):
+        return self.combo.currentData() or "AUTO"
 
 
 class ConfidenceCard(SettingCard, _InputMixin):
@@ -41,9 +66,8 @@ class ConfidenceCard(SettingCard, _InputMixin):
         self.slider.setValue(int(config.get("confidence_threshold", 0.50) * 100))
         self.slider.setMinimumWidth(160)
 
-        self.value_lbl = QLabel(f"{self.slider.value() / 100:.2f}", self)
-        self.value_lbl.setStyleSheet("font-weight: 600; font-size: 13px;")
-        self.value_lbl.setMinimumWidth(36)
+        self.value_lbl = BodyLabel(f"{self.slider.value() / 100:.2f}", self)
+        self.value_lbl.setMinimumWidth(38)
 
         row = QWidget(self)
         lay = QHBoxLayout(row)
@@ -74,9 +98,8 @@ class PpeConfidenceCard(SettingCard, _InputMixin):
         self.slider.setValue(int(config.get("ppe_confidence_threshold", 0.20) * 100))
         self.slider.setMinimumWidth(160)
 
-        self.value_lbl = QLabel(f"{self.slider.value() / 100:.2f}", self)
-        self.value_lbl.setStyleSheet("font-weight: 600; font-size: 13px;")
-        self.value_lbl.setMinimumWidth(36)
+        self.value_lbl = BodyLabel(f"{self.slider.value() / 100:.2f}", self)
+        self.value_lbl.setMinimumWidth(38)
 
         row = QWidget(self)
         lay = QHBoxLayout(row)
@@ -101,7 +124,8 @@ class ToggleCard(SettingCard, _InputMixin):
         super().__init__(icon, title, content, parent=parent)
         self.switch = SwitchButton(self)
         self.switch.setChecked(bool(checked))
-        self._add_widget(self.switch)
+        self.hBoxLayout.addWidget(self.switch, 0, Qt.AlignRight)
+        self.hBoxLayout.addSpacing(16)
 
     def isChecked(self):
         return self.switch.isChecked()
@@ -193,10 +217,17 @@ class SettingsView(ScrollArea):
         self.vBox.setContentsMargins(32, 16, 32, 16)
         self.vBox.setSpacing(16)
         self.setWidget(self.container)
+        self.enableTransparentBackground()
 
         # Título de la vista
         self.title = SubtitleLabel("Ajustes del sistema")
         self.vBox.addWidget(self.title)
+
+        # ── Grupo: Apariencia ──
+        self.grp_appearance = SettingCardGroup("Apariencia", self.container)
+        self.card_theme = ThemeCard(self.current_settings, self.grp_appearance)
+        self.grp_appearance.addSettingCard(self.card_theme)
+        self.vBox.addWidget(self.grp_appearance, 0, Qt.AlignTop)
 
         # ── Grupo: Detección ──
         self.grp_detection = SettingCardGroup("Detección", self.container)
@@ -266,6 +297,7 @@ class SettingsView(ScrollArea):
 
     def _defaults(self):
         return {
+            "theme_mode": "AUTO",
             "default_camera": "0",
             "confidence_threshold": 0.50,
             "ppe_confidence_threshold": 0.20,
@@ -300,6 +332,7 @@ class SettingsView(ScrollArea):
 
     def _save_settings(self):
         new = {
+            "theme_mode": self.card_theme.value(),
             "default_camera": self.card_cam.value(),
             "confidence_threshold": self.card_conf.value(),
             "ppe_confidence_threshold": self.card_conf_ppe.value(),

@@ -16,7 +16,7 @@ from qfluentwidgets import (
     CardWidget, ListWidget, PrimaryPushButton, PushButton,
     BodyLabel, CaptionLabel, SubtitleLabel, LineEdit, FluentIcon as FIF,
     InfoBar, InfoBarPosition, MessageBox, MessageBoxBase,
-    ScrollArea, isDarkTheme
+    ScrollArea
 )
 
 DEFAULT_CLASSES = {
@@ -72,6 +72,9 @@ class RulesEditorView(ScrollArea):
         self.main.setContentsMargins(24, 16, 24, 16)
         self.main.setSpacing(16)
         self.setWidget(self.container)
+        # Sin esto, el viewport de QScrollArea conserva el gris claro por
+        # defecto y las tarjetas quedan ilegibles en tema oscuro.
+        self.enableTransparentBackground()
         self._init_ui()
         self._load_rules()
 

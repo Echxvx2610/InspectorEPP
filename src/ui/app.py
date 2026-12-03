@@ -9,6 +9,7 @@ en lugar de que la consola se cierre sin mostrar nada.
 
 import sys
 import os
+import json
 import time
 from pathlib import Path
 import traceback
@@ -23,10 +24,37 @@ from PySide6.QtWidgets import QApplication
 
 from qfluentwidgets import (
     FluentWindow, NavigationItemPosition, FluentIcon as FIF,
-    setTheme, Theme, Dialog
+    setTheme, Theme, Dialog, qconfig
 )
 
+from src import paths
+
 _last_error_dialog_time = 0.0
+
+THEME_MAP = {
+    "DARK": Theme.DARK,
+    "LIGHT": Theme.LIGHT,
+    "AUTO": Theme.AUTO,
+}
+
+
+def load_theme_mode() -> str:
+    """Lee la preferencia de tema desde config/settings.json ('AUTO' por defecto)."""
+    if os.path.exists(paths.SETTINGS_PATH):
+        try:
+            with open(paths.SETTINGS_PATH, "r", encoding="utf-8") as f:
+                mode = str(json.load(f).get("theme_mode", "AUTO")).strip().upper()
+                if mode in THEME_MAP:
+                    return mode
+        except Exception:
+            pass
+    return "AUTO"
+
+
+def apply_theme_mode(mode: str):
+    """Aplica Theme.AUTO, Theme.DARK o Theme.LIGHT de qfluentwidgets."""
+    norm = str(mode or "AUTO").strip().upper()
+    setTheme(THEME_MAP.get(norm, Theme.AUTO))
 
 
 def _excepthook(exc_type, exc_value, exc_tb):
@@ -59,13 +87,14 @@ sys.excepthook = _excepthook
 
 class MainWindow(FluentWindow):
     def __init__(self):
+        # Aplicar el tema antes de construir FluentWindow para que la sidebar
+        # y el fondo arranquen directamente con el tema correcto.
+        apply_theme_mode(load_theme_mode())
+
         super().__init__()
         self.setWindowTitle("Guardián EPP — Seguridad Industrial")
         self.resize(1280, 780)
         self.setMinimumSize(1080, 680)
-
-        # Tema claro Fluent (coherente con el diseño actual)
-        setTheme(Theme.LIGHT)
 
         self._last_frame = None
 
@@ -81,6 +110,11 @@ class MainWindow(FluentWindow):
         self.view_rules = RulesEditorView(self)
         self.view_events = EventsView(self)
         self.view_settings = SettingsView(self)
+
+        # Los widgets Fluent se actualizan solos con setTheme(); estas vistas
+        # tienen fondos/colores propios (video, lienzo, tarjetas) que hay que
+        # reaplicar al cambiar entre tema claro y oscuro.
+        qconfig.themeChangedFinished.connect(self._refresh_custom_theme)
 
         # ── Navegación (reemplaza el sidebar manual) ──
         # NOTA: FluentWindow registra cada interfaz automáticamente;
@@ -154,8 +188,16 @@ class MainWindow(FluentWindow):
         self.view_monitor.set_source_index(source)
 
     def _on_settings_changed(self, settings):
+        apply_theme_mode(settings.get("theme_mode", "AUTO"))
         if hasattr(self, "video_worker"):
             self.video_worker.apply_settings(settings)
+
+    def _refresh_custom_theme(self):
+        """Recolorea las partes de la UI que no usan estilos Fluent."""
+        for view in (self.view_monitor, self.view_zones, self.view_events):
+            refresh = getattr(view, "refresh_theme", None)
+            if callable(refresh):
+                refresh()
 
     def _on_zones_updated(self):
         if hasattr(self, "video_worker"):

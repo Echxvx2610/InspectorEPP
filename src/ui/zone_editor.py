@@ -39,15 +39,21 @@ class ZoneCanvas(QLabel):
         self.setAlignment(Qt.AlignCenter)
         self.setMinimumSize(640, 400)
         self.setMouseTracking(True)
-        self.setStyleSheet(
-            "background-color: #0f1014; border-radius: 8px;"
-        )
 
         self.background_frame = None
         self.background_pixmap = None
         self.current_points = []
         self.existing_zones = []
         self.selected_zone_name = None
+        self.apply_theme()
+
+    def apply_theme(self):
+        """Ajusta el fondo del lienzo al tema claro/oscuro."""
+        background = "#0f1014" if isDarkTheme() else "#e9e9e9"
+        self.setStyleSheet(
+            f"background-color: {background}; border-radius: 8px;"
+        )
+        self.update()
 
     def set_background_frame(self, frame_bgr):
         """Recibe un frame BGR de OpenCV y lo convierte una sola vez."""
@@ -124,7 +130,7 @@ class ZoneCanvas(QLabel):
             oy = (self.height() - dh) // 2
             painter.drawPixmap(ox, oy, dw, dh, self.background_pixmap)
         else:
-            painter.setPen(QColor("#8a8a8a"))
+            painter.setPen(QColor("#8a8a8a" if isDarkTheme() else "#5f6368"))
             painter.setFont(QFont("Segoe UI", 11))
             painter.drawText(
                 self.rect(), Qt.AlignCenter,
@@ -184,10 +190,17 @@ class ZoneEditorView(ScrollArea):
         self.main.setContentsMargins(24, 16, 24, 16)
         self.main.setSpacing(16)
         self.setWidget(self.container)
+        # El viewport de QScrollArea no sigue el tema de qfluentwidgets por sí
+        # solo; transparentarlo deja ver el fondo claro/oscuro real.
+        self.enableTransparentBackground()
 
         self._init_ui()
         self._load_profiles()
         self._load_zones()
+
+    def refresh_theme(self):
+        """Reaplica el fondo propio del lienzo al cambiar de tema."""
+        self.canvas.apply_theme()
 
     def _init_ui(self):
         # Lienzo

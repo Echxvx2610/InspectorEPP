@@ -7,6 +7,7 @@ Integrado con base de datos SQLite local (src.db).
 import csv
 import os
 import json
+import sqlite3
 from datetime import date
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QBrush
@@ -18,21 +19,29 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import (
     CardWidget, TableWidget, SearchLineEdit, ComboBox, PrimaryPushButton,
     PushButton, BodyLabel, CaptionLabel, FluentIcon as FIF, InfoBar,
-    InfoBarPosition, Dialog, isDarkTheme
+    InfoBarPosition, FluentSystemColor, Dialog
 )
 
 from src import paths
-from src.db import init_db, insert_evento, query_eventos, delete_eventos
+from src.db import (
+    DB_PATH, init_db, insert_evento, query_eventos, delete_eventos
+)
 
 DEMO_DATA = False
 
 STATE_COLOR = {
-    "Bloqueado": "#d13438",
-    "Advertencia": "#9d5d00",
-    "Activo": "#107c10",
+    "Bloqueado": FluentSystemColor.CRITICAL_FOREGROUND,
+    "Advertencia": FluentSystemColor.CAUTION_FOREGROUND,
+    "Activo": FluentSystemColor.SUCCESS_FOREGROUND,
 }
 
 HEADERS = ["Hora", "Cámara", "Zona", "Persona", "Infracción", "Regla", "Relé"]
+
+
+def _state_color(relay):
+    """Color semántico que se adapta al tema claro/oscuro."""
+    color = STATE_COLOR.get(relay)
+    return color.color().name() if color else None
 
 
 def _make_table_item(text: str, color_hex: str = None) -> QTableWidgetItem:
@@ -77,7 +86,7 @@ class EventsView(QWidget):
         self.zone_filter.currentIndexChanged.connect(self._apply_filter)
 
         self.date_filter = ComboBox()
-        self.date_filter.addItem("Todas las fechas", userData="ALL")
+        self.date_filter.addItem("Todas", userData="ALL")
         self.date_filter.setMinimumWidth(150)
         self.date_filter.currentIndexChanged.connect(self._apply_filter)
 
@@ -116,8 +125,7 @@ class EventsView(QWidget):
         # Estado vacío
         self.empty_page = QWidget()
         ep = QVBoxLayout(self.empty_page)
-        empty_lbl = BodyLabel("Sin registros de infracciones")
-        empty_lbl.setStyleSheet("color: #8a8a8a;")
+        empty_lbl = CaptionLabel("Sin registros de infracciones")
         empty_lbl.setAlignment(Qt.AlignCenter)
         ep.addStretch()
         ep.addWidget(empty_lbl)
@@ -152,20 +160,19 @@ class EventsView(QWidget):
     def _load_dates(self):
         self.date_filter.blockSignals(True)
         self.date_filter.clear()
-        self.date_filter.addItem("Todas las fechas", userData="ALL")
+        self.date_filter.addItem("Todas", userData="ALL")
         today_iso = date.today().isoformat()
         self.date_filter.addItem("Hoy", userData=today_iso)
 
         try:
-            rows = query_eventos(limit=1000)
-            seen_dates = set()
-            for r in rows:
-                d = r.get("fecha")
-                if d and d != today_iso:
-                    seen_dates.add(d)
-            for d in sorted(seen_dates, reverse=True):
-                self.date_filter.addItem(d, userData=d)
-        except Exception:
+            with sqlite3.connect(str(DB_PATH)) as conn:
+                fechas = conn.execute(
+                    "SELECT DISTINCT fecha FROM eventos ORDER BY fecha DESC"
+                ).fetchall()
+            for (fecha,) in fechas:
+                if fecha and fecha != today_iso:
+                    self.date_filter.addItem(fecha, userData=fecha)
+        except sqlite3.Error:
             pass
         self.date_filter.blockSignals(False)
 
@@ -179,6 +186,7 @@ class EventsView(QWidget):
             rows = query_eventos(limit=500)
             for r in rows:
                 self._insert_table_row(
+                    r.get("fecha", ""),
                     r.get("hora", ""),
                     r.get("camara", ""),
                     r.get("zona", ""),
@@ -192,8 +200,9 @@ class EventsView(QWidget):
 
     # ── Registros ──
 
-    def _insert_table_row(self, ts, cam, zone, person, infraction, rule, relay):
+    def _insert_table_row(self, fecha, ts, cam, zone, person, infraction, rule, relay):
         record = {
+            "fecha": fecha,
             "timestamp": ts, "cam": cam, "zone": zone,
             "person": person, "infraction": infraction,
             "rule": rule, "relay": relay
@@ -202,7 +211,7 @@ class EventsView(QWidget):
         row = self.table.rowCount()
         self.table.insertRow(row)
 
-        color = STATE_COLOR.get(relay)
+        color = _state_color(relay)
         items = [
             _make_table_item(ts),
             _make_table_item(cam),
@@ -224,8 +233,10 @@ class EventsView(QWidget):
             print(f"Aviso SQLite: Error al insertar evento: {ex}")
 
         # 2. Reflejar en tabla UI
-        self._insert_table_row(ts, cam, zone, person, infraction, rule, relay)
-        self._update_empty_state()
+        self._insert_table_row(
+            date.today().isoformat(), ts, cam, zone, person, infraction, rule, relay
+        )
+        self._apply_filter()
 
     def _apply_filter(self):
         q = self.search_box.text().lower()
@@ -240,7 +251,8 @@ class EventsView(QWidget):
                 rows = query_eventos(fecha=date_sel, limit=500)
                 for r in rows:
                     self._insert_table_row(
-                        r.get("hora", ""), r.get("camara", ""), r.get("zona", ""),
+                        r.get("fecha", ""), r.get("hora", ""),
+                        r.get("camara", ""), r.get("zona", ""),
                         r.get("persona", ""), r.get("infraccion", ""),
                         r.get("regla", ""), r.get("rele", "")
                     )
@@ -264,7 +276,13 @@ class EventsView(QWidget):
                 if self.table.item(row, c)
             )
             ok_query = q in row_text if q else True
-            self.table.setRowHidden(row, not (ok_zone and ok_query))
+            ok_date = (
+                date_sel == "ALL"
+                or self.records[row].get("fecha") == date_sel
+            )
+            self.table.setRowHidden(
+                row, not (ok_zone and ok_query and ok_date)
+            )
 
         self._update_empty_state()
 
@@ -274,6 +292,21 @@ class EventsView(QWidget):
             for r in range(self.table.rowCount())
         )
         self.view_stack.setCurrentIndex(0 if any_visible else 1)
+
+    def refresh_theme(self):
+        """Recolorea las filas ya insertadas al cambiar de tema."""
+        for row in range(self.table.rowCount()):
+            relay_item = self.table.item(row, 6)
+            infraction_item = self.table.item(row, 4)
+            if relay_item is None or infraction_item is None:
+                continue
+            color = _state_color(relay_item.text())
+            if color is None:
+                continue
+            brush = QBrush(QColor(color))
+            relay_item.setForeground(brush)
+            if relay_item.text() == "Bloqueado":
+                infraction_item.setForeground(brush)
 
     # ── Exportar / limpiar ──
 
@@ -302,7 +335,7 @@ class EventsView(QWidget):
                           parent=self, position=InfoBarPosition.TOP, duration=4000)
 
     def _clear_records(self):
-        dlg = Dialog("Confirmar eliminación", "¿Deseas eliminar todos los registros de auditoría y base de datos?", self)
+        dlg = Dialog("Confirmar", "¿Eliminar todos los registros?", self)
         if dlg.exec():
             try:
                 delete_eventos()
